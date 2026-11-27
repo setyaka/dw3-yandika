@@ -47,7 +47,13 @@ void STGMCARD_refreshInfo(MemCardInfo *info) {
     } else {
         windows[0]->setString(windows[0], save, -1);
         windows[1]->setString(windows[1], FILE_CACHE.load(TEXT_FILE(TEXT_AREA_NAMES)), save->area);
-        windows[2]->setString(windows[2], FILE_CACHE.load(TEXT_FILE(TEXT_SHOP_NAMES)), save->place);
+        if (save->place < 0) {
+            windows[2]->setString(windows[2],
+                                  FILE_CACHE.load(TEXT_FILE(TEXT_STAGE_NAMES)),
+                                  -save->place - 1);
+        } else {
+            windows[2]->setString(windows[2], FILE_CACHE.load(TEXT_FILE(TEXT_SHOP_NAMES)), save->place);
+        }
         for (i = 0; i < 2; i++) {
             windows[i + 3]->setString(windows[i + 3], FILE_CACHE.load(TEXT_FILE(TEXT_MEMORY_CARD)), 0x15);
         }

@@ -3,9 +3,17 @@
 
 #include "battle/battle_mode.h"
 
+s32 FIGHTSTG_lastCommand[3] = {
+    BATTLE_COMMAND_ATTACK,
+    BATTLE_COMMAND_ATTACK,
+    BATTLE_COMMAND_ATTACK,
+};
+
 /* Opens the command menu with the HUD, the partner view and the shot camera,
    then goes to the menu of the command picked */
 static inline void runCommandMenu(PlayerTurn *task, PlayerTurnChild *children) {
+    s32 active;
+
     switch (task->counter) {
     case 0:
     default:
@@ -27,6 +35,10 @@ static inline void runCommandMenu(PlayerTurn *task, PlayerTurnChild *children) {
     case 1:
         if (task->result != -1) {
             task->command = task->result;
+            active = FIGHTSTG_battle.state.active[0];
+            if (active >= 0 && active < 3) {
+                FIGHTSTG_lastCommand[active] = task->result;
+            }
             switch (task->result) {
             case BATTLE_COMMAND_ATTACK:
                 task->action = 0;
@@ -267,6 +279,7 @@ static inline void runKnockOutSwitchMenu(PlayerTurn *task, PlayerTurnChild *chil
    results being switches with case -1 first and on each of the two endings
    of the command menu's last step being written out. */
 void FIGHTSTG_updatePlayerTurn(PlayerTurn *task, PlayerTurnChild *children) {
+    s32 active;
     s32 i;
 
     switch (task->state) {
@@ -281,7 +294,12 @@ void FIGHTSTG_updatePlayerTurn(PlayerTurn *task, PlayerTurnChild *children) {
             switch (task->step) {
             case 0:
             default:
-                task->command = BATTLE_COMMAND_ATTACK;
+                active = FIGHTSTG_battle.state.active[0];
+                if (active >= 0 && active < 3) {
+                    task->command = FIGHTSTG_lastCommand[active];
+                } else {
+                    task->command = BATTLE_COMMAND_ATTACK;
+                }
                 for (i = 1; i < 7; i++) {
                     if (children[i].task != NULL) {
                         children[i].task->setState(children[i].task, 3);

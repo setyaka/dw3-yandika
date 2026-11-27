@@ -1457,5 +1457,6 @@ Task *WFIGHTMN_start(void) {
 
     HEAP.zero(&FIGHTSTG_battle.state, sizeof(FIGHTSTG_battle.state));
     HEAP.zero(&BATTLE_RESULT, sizeof(BATTLE_RESULT));
+    HEAP.zero(FIGHTSTG_lastCommand, sizeof(FIGHTSTG_lastCommand));
     return task;
 }

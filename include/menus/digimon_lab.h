@@ -140,9 +140,9 @@ typedef struct LabRecipeScreen {
     /* 0x0C4 */ s32 rowCount;
     /* 0x0C8 */ s32 nextRow; /* L1 and R1 move to it */
     /* 0x0CC */ s32 slots; /* how many of found[row] are in use */
-    /* 0x0D0 */ s32 found[4][4][5]; /* the owned ids of each recipe */
-    /* 0x210 */ s32 complete[4]; /* 0: a recipe of the row lacks ids */
-    /* 0x220 */ s32 foundCount[4];
+    /* 0x0D0 */ s32 found[4][4][5]; /* all requirement ids of each recipe */
+    /* 0x210 */ s32 complete[4]; /* 0: a recipe in the row lacks requirements */
+    /* 0x220 */ s32 foundCount[4]; /* owned ids in the last recipe checked */
     /* 0x230 */ PanelAnim panels[5];
     /* 0x280 */ s32 arrowLeft;
     /* 0x284 */ s32 arrowRight;

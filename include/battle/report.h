@@ -23,7 +23,7 @@
 /* What a battle gives (STFGTREP_rewards) */
 typedef struct BattleReward {
     /* 0x0 */ s32 digimonExp; /* shared by the Digimon used */
-    /* 0x4 */ s32 exp; /* shared by the partners who fought */
+    /* 0x4 */ s32 exp; /* partner EXP, shared by fighters or all party members after Seiryu */
     /* 0x8 */ s32 money;
 } BattleReward;
 
@@ -149,9 +149,9 @@ extern s32 STFGTREP_levelExp[4];
 extern s32 STFGTREP_vitalCuts[4];
 extern s32 STFGTREP_vitalRandom[9];
 /* A battle stat's gain by tier, from its growth plus 0-4 at random */
-extern s32 STFGTREP_statGains[6][9];
+extern s32 STFGTREP_statGains[6][10];
 /* A resistance's gain, from its growth plus 0-3 at random */
-extern s32 STFGTREP_resistGains[8];
+extern s32 STFGTREP_resistGains[9];
 
 extern BattleReward STFGTREP_rewards[];
 extern FightReportFuncs STFGTREP_funcs;
@@ -172,6 +172,7 @@ void STFGTREP_fillPartnerWindows(ReportPartner *partner, ReportPartnerWindows *w
 void STFGTREP_drawPartner(ReportPartner *partner);
 s32 STFGTREP_rollExp(ReportPartner *partner);
 void STFGTREP_runPartner(ReportPartner *partner, ReportPartnerWindows *windows);
+void STFGTREP_autoCloseMessage(s32 state, s32 step, TextWindow *message);
 void STFGTREP_updatePartner(ReportPartner *partner, ReportPartnerWindows *windows);
 void STFGTREP_showPartner(ReportPartner *partner);
 void STFGTREP_hidePartner(ReportPartner *partner);

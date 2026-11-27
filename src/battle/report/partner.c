@@ -396,7 +396,7 @@ void STFGTREP_runPartner(ReportPartner *partner, ReportPartnerWindows *windows) 
             } else {
                 partner->report->arrowOn = 1;
             }
-        } else if (PAD_PRESSED(PAD_CROSS)) {
+        } else {
             windows->message->showPage(windows->message);
         }
         break;
@@ -464,6 +464,7 @@ void STFGTREP_updatePartner(ReportPartner *partner, ReportPartnerWindows *window
         break;
     case TASK_RUN:
         STFGTREP_runPartner(partner, windows);
+        STFGTREP_autoCloseMessage(partner->substate, partner->step, windows->message);
         STFGTREP_drawPartner(partner);
         break;
     case TASK_DONE:

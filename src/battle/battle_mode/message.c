@@ -47,8 +47,8 @@ void FIGHTSTG_stepMessage(BattleMessageBox *task, BattleMessageBoxWindows *windo
     case 2:
         if (task->interval < GFX.funcs.getTime() - task->shownTime) {
             if (++task->shown >= task->count) {
-                task->showArrow = 1;
-                task->substate++;
+                task->showArrow = task->count;
+                task->substate = task->count + 2;
             } else {
                 task->substate = 1;
             }
@@ -67,7 +67,7 @@ void FIGHTSTG_stepMessage(BattleMessageBox *task, BattleMessageBoxWindows *windo
         }
         break;
     case 4:
-        if (GFX.funcs.getTime() - task->step > 0x14 || (PAD.getPressed(0) & (1 << PAD_CROSS))) {
+        if (GFX.funcs.getTime() - task->shownTime > 0x14 || (PAD.getPressed(0) & (1 << PAD_CROSS))) {
             task->state = 3;
         }
         break;
@@ -442,5 +442,22 @@ BattleMessageBox *FIGHTSTG_createMessage(void) {
 
     task->show = FIGHTSTG_showMessage;
     task->finish = FIGHTSTG_finishMessage;
+    return task;
+}
+
+BattleMessageBox *FIGHTSTG_spawnBattleMessageTaskHook(u32 returnAddress, u32 unused, u32 optionalTechEntity,
+                                                       u32 attackEntity) {
+    BattleMessageBox *task = createTask(FIGHTSTG_updateMessage, sizeof(BattleMessageBox), 8);
+
+    (void)unused;
+    task->show = FIGHTSTG_showMessage;
+    task->finish = FIGHTSTG_finishMessage;
+    if ((returnAddress == (u32)FIGHTSTG_updateFirstTech + 0x16C && attackEntity != 0x18) ||
+        (returnAddress == (u32)FIGHTSTG_updateTechAction + 0xB4 && optionalTechEntity != 0x18) ||
+        returnAddress == 0x800A7930 || returnAddress == 0x800A7AA8 ||
+        returnAddress == (u32)FIGHTSTG_updateItem + 0x64 || returnAddress == 0x800A7684 ||
+        returnAddress == 0x800A8FFC || returnAddress == 0x800A921C) {
+        task->state = TASK_KILL;
+    }
     return task;
 }

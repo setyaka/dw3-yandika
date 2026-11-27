@@ -7,10 +7,9 @@
  * STDWTITL_start looks at the low byte of the game mode:
  * - 0 (MODE_TITLE): the title screen. A background with animated sprites,
  *   the two parts of the title sliding in, a glint, the logo and "PRESS
- *   START". Start shows the two options (new game, continue); Circle picks
- *   one, the screen fades out from its edges and the game goes on to
- *   MODE_NEW_GAME or MODE_CONTINUE. Ten seconds without Start go to
- *   MODE_OPENING instead.
+ *   START". Start shows the two options (new game, continue); choosing
+ *   new game offers Fast Start or the normal opening path. Continue loads a
+ *   save. Ten seconds without Start go to MODE_OPENING instead.
  * - 1-11 (1-12 in the European version): plays movie n-1 of STDWTITL_movies
  *   (PsyQ's streaming sample player with libpress), then goes on to that
  *   movie's next mode. The European version picks its last movie by the
@@ -165,18 +164,22 @@ typedef struct MenuOption {
     /* 0x8 */ u8 pad[8]; /* never read or written: TitleMenuTask.options[2] are 0x10 bytes apart */
 } MenuOption;
 
+#define TITLE_CHOICE_FAST_START 4
+
+struct TextWindow;
+
 typedef struct TitleMenuTask {
     TASK_HEADER(TitleMenuTask);
     /* 0x50 */ s16 skip;
-    /* 0x52 */ s16 choice; /* 1: new game, 2: continue, 3: timed out */
+    /* 0x52 */ s16 choice; /* 1: normal new game, 2: continue, 3: timed out, 4: Fast Start */
     /* 0x54 */ s16 timer;
     /* 0x56 */ s16 showOptions;
     /* 0x58 */ u8 showCursor;
     /* 0x59 */ u8 blink;
     /* 0x5A */ s16 selection; /* 0, 1: the options, 2: "PRESS START" */
-    /* 0x5C */ MenuOption options[2];
-    /* 0x7C */ u8 pad7C[0x10]; /* never read or written */
-    /* 0x8C */ s32 layerId;
+    /* 0x5C */ MenuOption options[3];
+    /* 0x8C */ u8 pad8C[4];
+    /* 0x90 */ s32 layerId;
     /* 0x90 */ s32 depth;
     /* 0x94 */ u8 pad94[8]; /* never read or written */
     /* 0x9C */ void (*show)(struct TitleMenuTask *task);

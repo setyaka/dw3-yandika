@@ -40,8 +40,13 @@ void STPLNMET_stepScreen(PlayerNameScreen *screen, PlayerNameScreenChildren *chi
         children->scroll->setLayer(children->scroll, screen->layer, 6);
         children->sparkles = STPLNMET_createSparkles();
         children->shine = STPLNMET_createShine();
-        children->dialog = STPLNMET_createWelcome(screen);
-        screen->substate++;
+        if (GAME.funcs.getModeArg() == MODE_PLAYER_NAME_FAST_START) {
+            children->dialog = NULL;
+            screen->substate = 1;
+        } else {
+            children->dialog = STPLNMET_createWelcome(screen);
+            screen->substate++;
+        }
         break;
     case 1:
         if (children->dialog == NULL) {
@@ -162,7 +167,12 @@ void STPLNMET_updateScreen(PlayerNameScreen *screen, PlayerNameScreenChildren *c
         break;
     case TASK_KILL:
         SOUND.stopSound(MUSIC_MEMORY_CARD);
-        GAME.funcs.requestMode(0x2D8, 0);
+        if (GAME.funcs.getModeArg() == MODE_PLAYER_NAME_FAST_START) {
+            GAME.progress = STORY_LOGGED_IN;
+            GAME.funcs.requestMode(FIELD_MODE_ASUKA_TAMER_SERVICE, 0);
+        } else {
+            GAME.funcs.requestMode(0x2D8, 0);
+        }
         break;
     }
 }

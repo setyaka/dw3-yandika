@@ -109,7 +109,7 @@ typedef struct DigimonData {
 /* A technique (TECHS, from 1: technique n is TECHS[n - 1]) */
 typedef struct TechData {
     /* 0x00 */ u16 mp; /* its cost */
-    /* 0x02 */ u16 power; /* its damage, times the user's attack over the target's defense */
+    /* 0x02 */ u16 power; /* base power, scaled by the user's attack over the target's defense */
     /* 0x04 */ u8 icon; /* a frame of the menu sprites, from 0x37 */
     /* 0x05 */ u8 kind; /* 3: heals the target */
     /* 0x06 */ u8 accuracy;
@@ -427,8 +427,10 @@ typedef union PartnerTotals {
 /* Game modes (GameState: mode >> 8 is the overlay) that more than their own
    overlay asks for */
 #define MODE_NEW_GAME 0x2D7 /* FIELDSTG, where a new game starts */
+#define FIELD_MODE_ASUKA_TAMER_SERVICE 0x204 /* WSTAG212: partner download conversation */
 #define MODE_DECK_EDITOR 0x400 /* STCRDDEK */
 #define MODE_PLAYER_NAME 0x500 /* STPLNMET: the player's name entry */
+#define MODE_PLAYER_NAME_FAST_START 1 /* MODE_PLAYER_NAME arg: start at WSTAG212 after setup */
 #define MODE_BATTLE 0x600 /* FIGHTSTG */
 #define MODE_CARD_GAME 0x700 /* CARDGAME: a card battle */
 #define MODE_TRAINING 0xA00 /* STGTRAIN */

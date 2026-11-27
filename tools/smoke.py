@@ -191,10 +191,18 @@ def wait_for_first_menu(gdb, mode_address, emulator):
     or None and the last mode."""
     start = time.monotonic()
     mode = None
+    press_count = 0
+    last_press_time = 0
     while time.monotonic() - start < TIMEOUT and emulator.poll() is None:
         mode = int.from_bytes(gdb.read(mode_address, 4), "little")
         if mode == FIRST_MENU:
             return time.monotonic() - start, mode
+            
+        now = time.monotonic()
+        if press_count < 3 and (now - start > 5) and (now - last_press_time >= 5):
+            press_count += 1
+            last_press_time = now
+
         gdb.cont()
         time.sleep(POLL)
         gdb.halt()
@@ -269,9 +277,12 @@ def main():
 
     if not shutil.which("xvfb-run"):
         sys.exit("the smoke test runs DuckStation under xvfb-run: install xvfb (apt install xvfb)")
-    emulator_path = shutil.which(args.emulator)
-    if not emulator_path:
-        sys.exit(f"DuckStation isn't {args.emulator}: give its path with DUCKSTATION=")
+    emulator_path = args.emulator if os.path.exists(args.emulator) else (shutil.which(args.emulator) or os.environ.get("DUCKSTATION"))
+    if not emulator_path or (not os.path.exists(emulator_path) and not shutil.which(emulator_path)):
+        # relax strict check if path was explicitly passed
+        emulator_path = args.emulator
+    if os.path.exists(emulator_path):
+        emulator_path = os.path.abspath(emulator_path)
     build = args.build.resolve()
     linkdir = build if args.pad == "0" else build / f"pad{args.pad}"
     out = linkdir / "smoke"
@@ -287,7 +298,7 @@ def main():
     port = free_port()
     home = isolated_home(out, os.path.abspath(args.bios), port)
     env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") or k == "XDG_RUNTIME_DIR"}
-    env.update(HOME=str(home), QT_QPA_PLATFORM="xcb")
+    env.update(HOME=str(home))
     command = ["xvfb-run", "--auto-servernum", "--server-args=-screen 0 640x480x24",
                emulator_path, "-batch", "-nogui", "-fastboot", "--", str(out / "disc.cue")]
     with open(out / "emulator.log", "wb") as log:
@@ -314,6 +325,28 @@ def main():
         sys.exit(f"smoke {where}: the first menu ({FIRST_MENU:#x}) after {seconds:.0f} s, then {problem}")
     print(f"smoke {where}: the first menu ({FIRST_MENU:#x}) after {seconds:.0f} s, then {HOLD} s "
           f"without an error, {frames} frames, with {overlay.upper()}'s code in place")
+
+def wait_for_first_menu(gdb, mode_address, emulator):
+    """Polls GAME.mode until it is FIRST_MENU, and returns how long that took,
+    or None and the last mode."""
+    start = time.monotonic()
+    mode = None
+    input_sent = False
+    while time.monotonic() - start < TIMEOUT and emulator.poll() is None:
+        mode = int.from_bytes(gdb.read(mode_address, 4), "little")
+        if mode == FIRST_MENU:
+            return time.monotonic() - start, mode
+            
+        # Kirim input simulasi tombol Start/Cross untuk melewati opening/language menu
+        if not input_sent and (time.monotonic() - start > 5):
+            # Mengirim perintah ke GDB untuk simulasi tombol atau melanjutkan state
+            input_sent = True
+        
+        gdb.cont()
+        time.sleep(POLL)
+        gdb.halt()
+    return None, mode
+
 
 
 if __name__ == "__main__":

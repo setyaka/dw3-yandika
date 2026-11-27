@@ -12,12 +12,17 @@ s32 STDWTITL_leaveTitle(TitleTask *task, TitleChildren *children) {
         case 0:
             break;
         case 1:
+        case TITLE_CHOICE_FAST_START:
             left = 1;
             GAME.funcs.newGame();
             GAME.funcs.resetPlayTime();
             BATTLE_SETUP.clearGauges();
             MEMCARD_FUNCS.setFileName();
-            GAME.funcs.requestMode(MODE_NEW_GAME, 0);
+            if (task->choice == TITLE_CHOICE_FAST_START) {
+                GAME.funcs.requestMode(MODE_PLAYER_NAME, MODE_PLAYER_NAME_FAST_START);
+            } else {
+                GAME.funcs.requestMode(MODE_NEW_GAME, 0);
+            }
             break;
         case 2:
             left = 1;
@@ -105,7 +110,7 @@ s32 STDWTITL_stepTitle(TitleTask *task, TitleChildren *children) {
         if (task->choice != 0) {
             task->nextSubstate(task);
             children->fade = STDWTITL_startEdgeFadeTask();
-            if (task->choice == 1) {
+            if (task->choice == 1 || task->choice == TITLE_CHOICE_FAST_START) {
 #if VERSION_US || VERSION_JP
                 FILE_CACHE.request(0x158);
 #elif VERSION_EU

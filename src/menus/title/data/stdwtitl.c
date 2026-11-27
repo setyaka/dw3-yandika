@@ -45,7 +45,7 @@ s16 STDWTITL_glintFrames[] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1,
 };
 
-Point STDWTITL_menuCursorPositions[] = {{79, 154}, {79, 174}, {79, 166}};
+Point STDWTITL_menuCursorPositions[] = {{79, 144}, {79, 164}, {79, 184}, {79, 166}};
 
 #if VERSION_EU
 u8 STDWTITL_menuSprites[][4] = {

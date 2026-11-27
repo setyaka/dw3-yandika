@@ -1,6 +1,8 @@
 /* "PRESS START", then the two options (new game, continue) */
 
 #include "menus/title.h"
+#include "engine/text.h"
+
 
 /* The menu's sprites: the European version has them for each language */
 #if VERSION_US || VERSION_JP
@@ -27,30 +29,30 @@ void STDWTITL_drawMenu(TitleMenuTask *task) {
         initSpriteDrawer(&sprite);
         sprite.setLayerId(task->layerId, 0);
         sprite.setTexture(0x280, STDWTITL_TEXTURE_Y);
-        sprite.setClutRow(task->selection != 2);
+        sprite.setClutRow(task->selection != 3);
         sprite.draw(FILE_CACHE.getEntry(STDWTITL_spriteBank), MENU_SPRITE(0), 79, 166);
     } else {
-        initSpriteDrawer(&sprite);
-        sprite.setLayerId(task->layerId, 0);
-        sprite.setTexture(0x280, STDWTITL_TEXTURE_Y);
-        sprite.setClutRow(task->selection != 0);
-        sprite.draw(FILE_CACHE.getEntry(STDWTITL_spriteBank), MENU_SPRITE(1), task->options[0].x, task->options[0].y);
-        initSpriteDrawer(&sprite);
-        sprite.setLayerId(task->layerId, 0);
-        sprite.setTexture(0x280, STDWTITL_TEXTURE_Y);
-        sprite.setClutRow(task->selection != 1);
-        sprite.draw(FILE_CACHE.getEntry(STDWTITL_spriteBank), MENU_SPRITE(2), task->options[1].x, task->options[1].y);
+        s32 i;
+        for (i = 0; i < 3; i++) {
+            initSpriteDrawer(&sprite);
+            sprite.setLayerId(task->layerId, 0);
+            sprite.setTexture(0x280, STDWTITL_TEXTURE_Y);
+            sprite.setClutRow(task->selection != i);
+            sprite.draw(FILE_CACHE.getEntry(STDWTITL_spriteBank), MENU_SPRITE(i), task->options[i].x, task->options[i].y);
+        }
     }
 }
 
+
 /* "PRESS START": waits a moment, then for Start (choice 3 after ten seconds),
-   blinks and spreads the two options out from it */
+   blinks and spreads the three options out from it */
 static inline void runPressStart(TitleMenuTask *task) {
+    s32 i;
     switch (task->substate) {
     case 1:
     default:
         if (task->timer++ >= 6) {
-            task->selection = 2;
+            task->selection = 3;
             task->timer = 0;
             task->showCursor = 1;
             task->nextSubstate(task);
@@ -73,8 +75,10 @@ static inline void runPressStart(TitleMenuTask *task) {
             if (++task->blink >= 3) {
                 task->nextSubstate(task);
                 task->showOptions = 1;
-                task->options[0].x = task->options[1].x = 79;
-                task->options[0].y = task->options[1].y = 166;
+                for (i = 0; i < 3; i++) {
+                    task->options[i].x = 79;
+                    task->options[i].y = 166;
+                }
                 task->blink = 0;
                 task->showCursor = 0;
                 SOUND.playSound(SOUND_SWITCH03);
@@ -82,10 +86,10 @@ static inline void runPressStart(TitleMenuTask *task) {
         }
         break;
     case 4:
-        task->options[0].x = (STDWTITL_menuCursorPositions[0].x - 79) * task->timer / 15 + 79;
-        task->options[0].y = (STDWTITL_menuCursorPositions[0].y - 166) * task->timer / 15 + 166;
-        task->options[1].x = (STDWTITL_menuCursorPositions[1].x - 79) * task->timer / 15 + 79;
-        task->options[1].y = (STDWTITL_menuCursorPositions[1].y - 166) * task->timer / 15 + 166;
+        for (i = 0; i < 3; i++) {
+            task->options[i].x = (STDWTITL_menuCursorPositions[i].x - 79) * task->timer / 15 + 79;
+            task->options[i].y = (STDWTITL_menuCursorPositions[i].y - 166) * task->timer / 15 + 166;
+        }
         if (++task->timer >= 15) {
             task->timer = 0;
             task->nextSubstate(task);
@@ -99,33 +103,34 @@ static inline void runPressStart(TitleMenuTask *task) {
     }
 }
 
-/* The two options: up and down move between new game and continue, and the
-   confirm button blinks the option and sets choice */
+/* The three options: up and down move between New Game, Fast Start, Continue,
+   and the confirm button blinks the option and sets choice */
 static inline void runOptions(TitleMenuTask *task) {
+    s32 i;
     switch (task->substate) {
     case 0:
     default:
         task->showOptions = 1;
-        task->selection = 1;
+        task->selection = 0;
         task->showCursor = 1;
-        task->options[0].x = STDWTITL_menuCursorPositions[0].x;
-        task->options[0].y = STDWTITL_menuCursorPositions[0].y;
-        task->options[1].x = STDWTITL_menuCursorPositions[1].x;
-        task->options[1].y = STDWTITL_menuCursorPositions[1].y;
+        for (i = 0; i < 3; i++) {
+            task->options[i].x = STDWTITL_menuCursorPositions[i].x;
+            task->options[i].y = STDWTITL_menuCursorPositions[i].y;
+        }
         task->nextSubstate(task);
         break;
     case 1:
         if (PAD_PRESSED(PAD_UP) || PAD_REPEATED(PAD_UP)) {
-            if (task->selection != 0) {
+            if (task->selection > 0) {
                 SOUND.playSound(SOUND_CURSOR);
+                task->selection--;
             }
-            task->selection = 0;
         }
         if (PAD_PRESSED(PAD_DOWN) || PAD_REPEATED(PAD_DOWN)) {
-            if (task->selection != 1) {
+            if (task->selection < 2) {
                 SOUND.playSound(SOUND_CURSOR);
+                task->selection++;
             }
-            task->selection = 1;
         }
         if (PAD_PRESSED(PAD_CROSS)) {
             task->timer = 0;
@@ -137,10 +142,12 @@ static inline void runOptions(TitleMenuTask *task) {
         if ((++task->timer & 3) == 0) {
             task->timer = 0;
             if (++task->blink >= 3) {
-                if (task->selection != 0) {
-                    task->choice = 2;
-                } else {
+                if (task->selection == 0) {
                     task->choice = 1;
+                } else if (task->selection == 1) {
+                    task->choice = TITLE_CHOICE_FAST_START;
+                } else {
+                    task->choice = 2;
                 }
                 task->nextSubstate(task);
                 task->blink = 0;

@@ -485,6 +485,22 @@ static inline void openFieldMenu(FieldTask *task, FieldChildren *children) {
     }
 }
 
+/* Shows the banner on entry or a map change, but not when returning to the
+   same map from battle or a menu. */
+static inline s32 shouldShowAreaBanner(s32 previousMode) {
+    s32 mode = GAME.funcs.getMode();
+
+    if (previousMode == MODE_STAGE_SELECT || previousMode == MODE_PLAYER_NAME ||
+        previousMode == MODE_COUNTRY_SELECT ||
+        MODE_OVERLAY(previousMode) == MODE_TITLE) {
+        return 1;
+    }
+    if ((previousMode & 0xFF00) == 0x200 || (previousMode & 0xFF00) == 0x300) {
+        return previousMode != mode;
+    }
+    return GAME.fieldMode != mode;
+}
+
 /*
  * The field's first step: the file cache and the screen set up, the stage's
  * overlay loaded and started, the mode's visited flag set, the player's
@@ -518,12 +534,12 @@ static inline void startField(FieldTask *task, FieldChildren *children) {
        STPLNMET or STAGSLCT, the player comes back
        where the field was left */
     if ((mode & 0xFF00) != 0x200 && (mode & 0xFF00) != 0x300 && MODE_OVERLAY(mode) != MODE_TITLE &&
-        mode != MODE_STAGE_SELECT && mode != MODE_PLAYER_NAME) {
+        mode != MODE_STAGE_SELECT && mode != MODE_PLAYER_NAME && mode != MODE_COUNTRY_SELECT) {
         GAME.modeArg = -1;
         FIELDSTG_state.defaultStart = GAME.fieldPos;
         FIELDSTG_state.defaultStartDir = GAME.fieldDir;
     }
-    children->banner = FIELDSTG_createBanner(1);
+    children->banner = FIELDSTG_createBanner(shouldShowAreaBanner(mode));
     task->nextSubstate(task);
 }
 

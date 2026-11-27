@@ -1,77 +1,92 @@
-/* The main menu's third screen: each table's recipes, checked against the ids
-   a partner has */
+/* The main menu's third screen: each table's recipes and their requirements */
 
 #include "menus/digimon_lab.h"
 
-/* Puts in found[row][slot] the owned ids of the recipe (row, col) and clears
-   complete[row] when they're fewer than the recipe needs; gives the ids
-   checked, 0 for a column past the recipes */
-s32 STGDGLAB_findRecipe(LabRecipeScreen *screen, s32 row, u32 col, s32 slot) {
+/* Whether the partner owns a Digimon required by a recipe */
+static inline s32 STGDGLAB_hasOwnedId(LabRecipeScreen *screen, s32 id) {
     s32 i;
-    s32 j;
-    s32 table;
-    s32 *found;
-    s16 *ids;
-    s16 id;
 
-    if (col >= 5) {
-        return 0;
-    }
-    table = screen->table;
-    ids = STGDGLAB_data.recipes[table][row * 4 + col].ids;
-    found = screen->found[row][slot];
-    screen->foundCount[row] = 0;
-    for (i = 0; i < 5; i++) {
-        found[i] = 0;
-        id = ids[i];
-        if (id > 0) {
-            for (j = 0; j < screen->ownedCount; j++) {
-                if (screen->owned[j] == id) {
-                    found[i] = screen->owned[j];
-                    screen->foundCount[row]++;
-                    break;
-                }
-            }
-        }
-    }
-    if (screen->foundCount[row] < STGDGLAB_data.recipes[table][row * 4 + col].needed) {
-        screen->complete[row] = 0;
-    }
-    return 5;
-}
-
-/* Whether the partner has the first id of the recipe (row, col); 0 for a column
-   past the recipes */
-s32 STGDGLAB_hasRecipeId(LabRecipeScreen *screen, s32 row, u32 col) {
-    s16 id;
-    s32 i;
-    s32 j;
-    s16 *ids;
-
-    if (col >= 5) {
-        return 0;
-    }
-    id = 0;
-    ids = STGDGLAB_data.recipes[screen->table][row * 4 + col].ids;
-    for (i = 0; i < 5; i++) {
-        if (*ids > 0) {
-            id = *ids;
-            break;
-        }
-        ids++;
-    }
-    if (id != 0) {
-        for (j = 0; j < screen->ownedCount; j++) {
-            if (screen->owned[j] == id) {
-                return 1;
-            }
+    for (i = 0; i < screen->ownedCount; i++) {
+        if (screen->owned[i] == id) {
+            return 1;
         }
     }
     return 0;
 }
 
-/* How many of the row's four recipes the third screen shows: those whose first
-   id the partner has (STGDGLAB_hasRecipeId) */
+/* Puts all requirement ids in found[row][slot] and clears complete[row] when
+   the partner owns fewer than the recipe needs */
+s32 STGDGLAB_findRecipe(LabRecipeScreen *screen, s32 row, u32 col, s32 slot) {
+    s32 i;
+    s32 foundCount;
+    s32 *found;
+    s16 *ids;
+    s16 id;
+
+    if (col >= 4) {
+        return 0;
+    }
+    ids = STGDGLAB_data.recipes[screen->table][row * 4 + col].ids;
+    found = screen->found[row][slot];
+    screen->foundCount[row] = 0;
+    foundCount = 0;
+    for (i = 0; i < 5; i++) {
+        id = ids[i];
+        found[i] = id > 0 ? id : 0;
+        if (id > 0) {
+            if (STGDGLAB_hasOwnedId(screen, id)) {
+                foundCount++;
+            }
+        }
+    }
+    screen->foundCount[row] = foundCount;
+    if (foundCount < STGDGLAB_data.recipes[screen->table][row * 4 + col].needed) {
+        screen->complete[row] = 0;
+    }
+    return 5;
+}
+
+/* Whether the recipe exists at (row, col); 0 for an unused recipe */
+s32 STGDGLAB_hasRecipeId(LabRecipeScreen *screen, s32 row, u32 col) {
+    if (col >= 4) {
+        return 0;
+    }
+    return STGDGLAB_data.recipes[screen->table][row * 4 + col].needed != 0;
+}
+
+/* The source-table recipe stored in a compact screen slot */
+static inline s32 STGDGLAB_getRecipeIndex(LabRecipeScreen *screen, s32 row, s32 slot) {
+    s32 i;
+    s32 found;
+
+    for (i = 0, found = 0; i < 4; i++) {
+        if (STGDGLAB_hasRecipeId(screen, row, i)) {
+            if (found == slot) {
+                return i;
+            }
+            found++;
+        }
+    }
+    return -1;
+}
+
+/* Whether the partner owns enough of a recipe's required Digimon */
+static inline s32 STGDGLAB_recipeIsComplete(LabRecipeScreen *screen, s32 row, s32 col) {
+    s32 i;
+    s32 foundCount;
+    LabRecipe *recipe;
+
+    recipe = &STGDGLAB_data.recipes[screen->table][row * 4 + col];
+    foundCount = 0;
+    for (i = 0; i < 5; i++) {
+        if (recipe->ids[i] > 0 && STGDGLAB_hasOwnedId(screen, recipe->ids[i])) {
+            foundCount++;
+        }
+    }
+    return foundCount >= recipe->needed;
+}
+
+/* How many of the row's four defined recipes the third screen shows */
 s32 STGDGLAB_countRowIds(LabRecipeScreen *screen, u32 row) {
     s32 i;
     s32 count;
@@ -100,13 +115,14 @@ void STGDGLAB_resetRecipeCursor(LabRecipeScreen *screen) {
     }
 }
 
-/* Draws the third screen: the picked id, the frames, the recipes of the row
-   (the ids found, the empty slots after them) and the arrows */
+/* Draws the third screen: the picked id, each recipe's requirements and their
+   owned/locked status, and the arrows */
 void STGDGLAB_drawRecipeScreen(LabRecipeScreen *screen, LabRecipeScreenWindows *win) {
     SpriteDrawer sprite;
     s32 complete;
     s32 frame;
     s32 id;
+    s32 recipeIndex;
     s32 shown;
     /* The match depends on the slots' loop and the second pair of loops
        having their own counters, and on the first inner loop setting shown
@@ -177,12 +193,16 @@ void STGDGLAB_drawRecipeScreen(LabRecipeScreen *screen, LabRecipeScreenWindows *
     sprite.draw(FILE_CACHE.getEntry(FILE_LAB_SPRITES << 16), 0x43, 0xF0, 0x11);
     STRETCH_SPRITE(sprite, screen->panels[4].level, 0x44, 0x42);
     if (screen->found[screen->row][0][0] != -1) {
-        if (complete) {
-            sprite.setClutRow(2);
-        } else if (screen->complete[screen->row] != 0) {
-            sprite.setClutRow(1);
-        }
         for (i = 0; i < 4; i++) {
+            recipeIndex = STGDGLAB_getRecipeIndex(screen, screen->row, i);
+            if (recipeIndex == -1) {
+                continue;
+            }
+            if (complete) {
+                sprite.setClutRow(2);
+            } else {
+                sprite.setClutRow(STGDGLAB_recipeIsComplete(screen, screen->row, recipeIndex) ? 1 : 0);
+            }
             for (j = 4, shown = 0; j >= 0; j--) {
                 id = screen->found[screen->row][i][j];
                 if (id != 0) {
@@ -220,6 +240,15 @@ void STGDGLAB_drawRecipeScreen(LabRecipeScreen *screen, LabRecipeScreenWindows *
     STRETCH_SPRITE(sprite, screen->panels[4].level, 0x44, 0x42);
     if (screen->found[screen->row][0][0] != -1) {
         for (m = 0; m < 4; m++) {
+            recipeIndex = STGDGLAB_getRecipeIndex(screen, screen->row, m);
+            if (recipeIndex == -1) {
+                continue;
+            }
+            if (complete) {
+                sprite.setClutRow(2);
+            } else {
+                sprite.setClutRow(STGDGLAB_recipeIsComplete(screen, screen->row, recipeIndex) ? 1 : 0);
+            }
             for (n = 4; n >= 0; n--) {
                 id = screen->found[screen->row][m][n];
                 if (id != 0) {
@@ -267,9 +296,8 @@ s32 STGDGLAB_moveRecipeCursor(LabRecipeScreen *screen, s32 step) {
 
 #define FOUND(screen) ((screen)->found[(screen)->row][(screen)->slot][(screen)->col])
 
-/* Finds the owned ids of each recipe of the table's four rows: a row is
-   complete when none of its recipes lacks ids, and has found[row][0][0] -1
-   when it has none */
+/* Finds all requirements of each recipe: a row is complete when the partner
+   meets every recipe's needed count, and has found[row][0][0] -1 when empty */
 static inline void checkRecipes(LabRecipeScreen *screen) {
     s32 i;
     s32 j;
@@ -285,8 +313,6 @@ static inline void checkRecipes(LabRecipeScreen *screen) {
             if (found) {
                 STGDGLAB_findRecipe(screen, i, j, n);
                 n++;
-            } else if (STGDGLAB_data.recipes[screen->table][i * 4 + j].needed != 0) {
-                screen->complete[i] = 0;
             }
         }
         if (count == 0) {
@@ -316,8 +342,8 @@ static inline void showRecipeTitle(LabRecipeScreen *screen, LabRecipeScreenWindo
     }
 }
 
-/* Moves the cursor over the row's owned ids, skipping the empty places; cross
-   opens the picked id's name and description */
+/* Moves the cursor over the row's requirement ids, skipping empty places;
+   cross opens the picked id's name and description */
 static inline void pickRecipeId(LabRecipeScreen *screen) {
     s32 oldCol;
     s32 oldSlot;

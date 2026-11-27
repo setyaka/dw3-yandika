@@ -29,7 +29,7 @@ typedef struct MemCardScene {
    from it shows (STGMCARD_prevModes, which ends with a zero mode) */
 typedef struct MemCardModeEntry {
     /* 0x0 */ u8 area; /* a string of TEXT_AREA_NAMES */
-    /* 0x1 */ u8 stage; /* a string of TEXT_STAGE_NAMES; nothing reads it */
+    /* 0x1 */ u8 stage; /* a string of TEXT_STAGE_NAMES, for general saves */
     /* 0x2 */ s16 mode;
 } MemCardModeEntry;
 
@@ -43,7 +43,7 @@ typedef struct MemCardScreen {
     /* 0x5C */ s32 bgTick; /* it moves every other frame */
     /* 0x60 */ s32 pad[2]; /* never read or written */
     /* 0x68 */ s32 area; /* a string of TEXT_AREA_NAMES, from the previous mode */
-    /* 0x6C */ s32 place; /* a string of TEXT_SHOP_NAMES (STGMCARD_places) */
+    /* 0x6C */ s32 place; /* TEXT_SHOP_NAMES, or -stage-1 for TEXT_STAGE_NAMES */
 } MemCardScreen;
 
 struct MemCardMenu;
@@ -71,7 +71,7 @@ typedef struct MemCardSavesWindows {
 typedef struct MemCardSave {
     /* 0x00 */ u8 name[0x18]; /* empty for a free slot */
     /* 0x18 */ s32 area; /* MemCardScreen's */
-    /* 0x1C */ s32 place;
+    /* 0x1C */ s32 place; /* MemCardScreen's: negative values encode a stage */
     /* 0x20 */ s32 money;
     /* 0x24 */ PlayTime time;
     /* 0x30 */ s32 partners[3]; /* 3 and up: a partner, whose animation the

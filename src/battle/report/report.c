@@ -1,7 +1,27 @@
-/* The report: its windows, its drawing, its run through the partners, the
-   money and the item won, and its files. */
+/* The report: its windows, its drawing, EXP for the party, money and items,
+   and its files. */
 
 #include "battle/report.h"
+
+#define STFGTREP_SEIRYU_LEADER_BATTLE 3 /* WSTAG420's area3Battle1 */
+#define STFGTREP_SHARE_EXP_ACTIVE_TEXT 12
+#if VERSION_EU
+#define STFGTREP_ENGLISH_LANGUAGE 2
+#endif
+
+static s32 resultsTimer = 0;
+
+static inline void closeBox(u32 *textHandler) {
+    u8 *basePtr = (u8 *)textHandler[0x5C / 4];
+    u32 indexOffset = textHandler[0x18 / 4];
+
+    basePtr[indexOffset] = 5;
+    textHandler[0xA8 / 4] = textHandler[0xAA / 4];
+    textHandler[0xC / 4] = 1;
+    textHandler[0x10 / 4] = 0;
+    textHandler[0x14 / 4] = 0;
+    textHandler[0x18 / 4] = 0;
+}
 
 /* Creates the report's text windows: the exp, its label and the two-line
    message */
@@ -95,7 +115,7 @@ static inline void turnMessagePage(FightReport *report, FightReportChildren *chi
         } else {
             report->arrowOn = 1;
         }
-    } else if (PAD_PRESSED(PAD_CROSS)) {
+    } else {
         children->message->showPage(children->message);
     }
 }
@@ -229,6 +249,21 @@ void STFGTREP_runReport(FightReport *report, FightReportChildren *children) {
             report->substate = 6;
         }
         break;
+    case 0x40:
+        children->message->setString(children->message, FILE_CACHE.load(TEXT_FILE(TEXT_FIGHT_REPORT)),
+                                     STFGTREP_SHARE_EXP_ACTIVE_TEXT);
+        children->message->setTypeDelay(children->message, 6);
+        report->substate++;
+        break;
+    case 0x41:
+        if (children->message->isFinished(children->message) != 0) {
+            report->arrowOn = 0;
+            children->message->setVisible(children->message, 0);
+            report->substate = 1;
+        } else {
+            turnMessagePage(report, children);
+        }
+        break;
     case 0x14:
         giveMoney(report, children);
         break;
@@ -283,11 +318,23 @@ void STFGTREP_runReport(FightReport *report, FightReportChildren *children) {
     }
 }
 
-/* The report's main task: loads the files, shares the battle's exp among the
-   partners who fought and creates their panels */
+void STFGTREP_autoCloseMessage(s32 state, s32 step, TextWindow *message) {
+    if (state == 8 || (state == 0x19 && step != 1) ||
+        ((state == 25 || state == 45) && (step <= 0 || step == 3))) {
+        if (++resultsTimer >= 30) {
+            closeBox((u32 *)message);
+            resultsTimer = 0;
+        }
+    }
+}
+
+/* The report's main task: loads the files, distributes battle EXP and creates
+   the party's panels */
 void STFGTREP_updateReport(FightReport *report, FightReportChildren *children) {
     s32 fought;
     s32 exp;
+    s32 remainder;
+    s32 shareExp;
     s32 i;
     s32 j;
 
@@ -322,26 +369,46 @@ void STFGTREP_updateReport(FightReport *report, FightReportChildren *children) {
                     }
                 }
             }
-            switch (fought) {
-            case 1:
-            default:
-                exp = STFGTREP_rewards[BATTLE_RESULT.battle].exp;
-                break;
-            case 2:
-                exp = STFGTREP_rewards[BATTLE_RESULT.battle].exp * 6 / 10;
-                break;
-            case 3:
-                exp = STFGTREP_rewards[BATTLE_RESULT.battle].exp / 3;
-                break;
+            shareExp = GAME.progress >= STORY_SEIRYU_BADGE && report->count > 0;
+            remainder = 0;
+            if (shareExp != 0) {
+                exp = STFGTREP_rewards[BATTLE_RESULT.battle].exp / report->count;
+                remainder = STFGTREP_rewards[BATTLE_RESULT.battle].exp % report->count;
+            } else {
+                switch (fought) {
+                case 1:
+                default:
+                    exp = STFGTREP_rewards[BATTLE_RESULT.battle].exp;
+                    break;
+                case 2:
+                    exp = STFGTREP_rewards[BATTLE_RESULT.battle].exp * 6 / 10;
+                    break;
+                case 3:
+                    exp = STFGTREP_rewards[BATTLE_RESULT.battle].exp / 3;
+                    break;
+                }
             }
             for (i = 0; i < report->count; i++) {
-                if (BATTLE_RESULT.partners[i].fought != 0) {
-                    children->partners[i] = STFGTREP_createPartner(report, i, exp);
+                if (BATTLE_RESULT.partners[i].fought != 0 || shareExp != 0) {
+                    s32 partnerExp = exp;
+
+                    if (remainder > 0) {
+                        partnerExp++;
+                        remainder--;
+                    }
+                    children->partners[i] = STFGTREP_createPartner(report, i, partnerExp);
                     report->exp[i] = children->partners[i]->boostExp(children->partners[i]);
                 } else {
                     children->partners[i] = STFGTREP_createPartner(report, i, 0);
                 }
             }
+#if VERSION_EU
+            if (GAME.progress == STORY_GENJI_BEATEN &&
+                BATTLE_RESULT.battle == STFGTREP_SEIRYU_LEADER_BATTLE &&
+                LANGUAGE == STFGTREP_ENGLISH_LANGUAGE) {
+                report->substate = 0x40;
+            }
+#endif
             report->header.duration = 10;
             report->footer.duration = 10;
             break;
@@ -349,6 +416,7 @@ void STFGTREP_updateReport(FightReport *report, FightReportChildren *children) {
         break;
     case TASK_RUN:
         STFGTREP_runReport(report, children);
+        STFGTREP_autoCloseMessage(report->substate, report->step, children->message);
         STFGTREP_drawReport(report);
         break;
     case TASK_DONE:

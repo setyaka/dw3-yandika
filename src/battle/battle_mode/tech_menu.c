@@ -2,6 +2,16 @@
 
 #include "battle/battle_mode.h"
 
+#if VERSION_EU
+/* Full-width Shift-JIS glyphs for textWindowSetText's SJIS decoder. */
+static const char FIGHTSTG_BASE_POWER_LABEL[] =
+    "\x82\x61\x82\x81\x82\x93\x82\x85\x81\x40"
+    "\x82\x6F\x82\x8F\x82\x97\x82\x85\x82\x92";
+#define TECH_MENU_CHILD_COUNT 18
+#else
+#define TECH_MENU_CHILD_COUNT 16
+#endif
+
 /* Draws the page's technique icons, the page arrows (blinking) and the frame */
 void FIGHTSTG_drawTechMenu(TechMenu *task) {
     SpriteDrawer drawer;
@@ -79,6 +89,14 @@ void FIGHTSTG_createTechWindows(TechMenu *task, TechMenuChild *children) {
     children[13].window = createTextWindow(BATTLE_LAYER_MENUS, 1, 0x14, 0xC2);
     children[14].window = createTextWindow(BATTLE_LAYER_MENUS, 1, 0x100, 0xD0);
     children[15].window = createTextWindow(BATTLE_LAYER_MENUS, 1, 0x12B, 0xD0);
+#if VERSION_EU
+    children[16].window = createTextWindow(BATTLE_LAYER_MENUS, 1, 0x28, 0xD0);
+    children[16].window->setText(children[16].window, FIGHTSTG_BASE_POWER_LABEL);
+    children[16].window->setVisible(children[16].window, LANGUAGE == 2);
+    children[17].window = createTextWindow(BATTLE_LAYER_MENUS, 1, 0xC8, 0xD0);
+    children[17].window->setRightAlign(children[17].window, 1);
+    children[17].window->setVisible(children[17].window, 0);
+#endif
 }
 
 /* Shows the page's techniques (palette 7 for those the fighter lacks the MP
@@ -121,6 +139,18 @@ void FIGHTSTG_showTechPage(TechMenu *task, TechMenuChild *children) {
         }
         mp = FIGHTSTG_battleFuncs.getTechCost(0, task->techs[task->page * TECH_MENU_LINES + children[0].cursor->sel]);
         tech = task->techs[task->page * TECH_MENU_LINES + children[0].cursor->sel];
+#if VERSION_EU
+        if (LANGUAGE == 2 &&
+            (TECHS[(tech & SKILL_ID) - 1].icon == TECH_PHYSICAL ||
+             TECHS[(tech & SKILL_ID) - 1].icon == TECH_MAGIC)) {
+            children[16].window->setVisible(children[16].window, 1);
+            children[17].window->setNumber(children[17].window, 0, TECHS[(tech & SKILL_ID) - 1].power);
+            children[17].window->setRightAlign(children[17].window, 1);
+        } else {
+            children[16].window->setVisible(children[16].window, 0);
+            children[17].window->setVisible(children[17].window, 0);
+        }
+#endif
         if (fighter->temporary == 0 && fighter->mp < mp) {
             children[13].window->setString(children[13].window, FILE_CACHE.load(TEXT_FILE(TEXT_BATTLE_MENU)), 0x54);
             children[14].window->setString(children[14].window, FILE_CACHE.load(TEXT_FILE(TEXT_BATTLE_MENU)), 0xD);
@@ -143,6 +173,10 @@ void FIGHTSTG_showTechPage(TechMenu *task, TechMenuChild *children) {
         }
     } else {
         children[13].window->setString(children[13].window, FILE_CACHE.load(TEXT_FILE(TEXT_BATTLE_MENU)), 0x13);
+#if VERSION_EU
+        children[16].window->setVisible(children[16].window, 0);
+        children[17].window->setVisible(children[17].window, 0);
+#endif
     }
 }
 
@@ -342,7 +376,7 @@ void FIGHTSTG_updateTechMenu(TechMenu *task, TechMenuChild *children) {
 /* Opens the battle's technique menu; *result gets the technique picked, or
    -2 to go back */
 TechMenu *FIGHTSTG_createTechMenu(s32 *result) {
-    TechMenu *task = createTask(FIGHTSTG_updateTechMenu, sizeof(TechMenu), 16 * sizeof(TechMenuChild));
+    TechMenu *task = createTask(FIGHTSTG_updateTechMenu, sizeof(TechMenu), TECH_MENU_CHILD_COUNT * sizeof(TechMenuChild));
 
     task->result = result;
     *result = -1;

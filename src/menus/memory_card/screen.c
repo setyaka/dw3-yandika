@@ -66,7 +66,12 @@ void STGMCARD_updateScreen(MemCardScreen *screen, MemCardScreenTasks *tasks) {
         SOUND.stopSound(MUSIC_MEMORY_CARD);
         if (screen->step != 0) {
             if (screen->loading == 0) {
-                GAME.funcs.requestMode(GAME.funcs.getPrevMode(), 0);
+                s32 prevMode = GAME.funcs.getPrevMode();
+
+                if ((prevMode & 0xFF00) == 0x200 || (prevMode & 0xFF00) == 0x300) {
+                    GAME.fieldMode = prevMode;
+                }
+                GAME.funcs.requestMode(prevMode, 0);
             } else {
                 GAME.funcs.requestMode(MODE_TITLE, 0);
             }
@@ -84,18 +89,36 @@ MemCardScreen *STGMCARD_createScreen(void) {
     MemCardScreen *screen = createTask(STGMCARD_updateScreen, sizeof(MemCardScreen), 8);
     s32 mode;
     s32 prev;
+    s32 stage;
     s32 i;
 
     screen->layer = SCREEN_LAYER;
     mode = GAME.funcs.getMode() & 0xFF;
     screen->loading = (u32)GAME.funcs.getModeArg() >> 31 ^ 1;
     prev = GAME.funcs.getPrevMode();
+    stage = -1;
     for (i = 0; STGMCARD_prevModes[i].mode != 0; i++) {
         if (STGMCARD_prevModes[i].mode == prev) {
             screen->area = STGMCARD_prevModes[i].area;
+            stage = STGMCARD_prevModes[i].stage;
+            break;
+        }
+    }
+    if (screen->loading == 0 && stage < 0) {
+        prev = GAME.fieldMode;
+        for (i = 0; STGMCARD_prevModes[i].mode != 0; i++) {
+            if (STGMCARD_prevModes[i].mode == prev) {
+                screen->area = STGMCARD_prevModes[i].area;
+                stage = STGMCARD_prevModes[i].stage;
+                break;
+            }
         }
     }
     screen->place = STGMCARD_places[mode];
+    /* Mode zero has no save-point label; use the previous field map when available. */
+    if (screen->loading == 0 && mode == 0 && stage >= 0) {
+        screen->place = -stage - 1;
+    }
     SOUND.loadBank(0x20);
     return screen;
 }
@@ -133,6 +156,7 @@ void STGMCARD_loadFiles(void) {
     STGMCARD_funcs.infoBuf = HEAP.alloc(0x180, 2);
     FILE_CACHE.request(TEXT_FILE(TEXT_MEMORY_CARD));
     FILE_CACHE.request(TEXT_FILE(TEXT_AREA_NAMES));
+    FILE_CACHE.request(TEXT_FILE(TEXT_STAGE_NAMES));
     FILE_CACHE.request(TEXT_FILE(TEXT_SHOP_NAMES));
 }
 
@@ -142,6 +166,9 @@ s32 STGMCARD_filesLoading(void) {
         return 1;
     }
     if (FILE_CACHE.isLoading(TEXT_FILE(TEXT_AREA_NAMES)) != 0) {
+        return 1;
+    }
+    if (FILE_CACHE.isLoading(TEXT_FILE(TEXT_STAGE_NAMES)) != 0) {
         return 1;
     }
     return FILE_CACHE.isLoading(TEXT_FILE(TEXT_SHOP_NAMES)) != 0;

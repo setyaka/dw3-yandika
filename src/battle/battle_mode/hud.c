@@ -61,19 +61,24 @@ void FIGHTSTG_stepHpTween(HpTween *tween) {
     }
 }
 
-/* Shows the names of both sides' active fighters, when they changed */
+/* Shows the active Digimon names, refreshing when their forms change */
 void FIGHTSTG_showFighterNames(HpDisplay *task, TextWindow **windows) {
     BattleTableEntry *enemy;
-    s32 i;
+    BattleFighter *player;
+    s32 playerId;
+    s32 enemyId;
 
-    if (FIGHTSTG_battle.state.active[0] != task->shown[0]) {
+    player = &FIGHTSTG_battle.state.fighters[0][FIGHTSTG_battle.state.active[0]];
+    playerId = player->id;
+    if (playerId != task->shown[0]) {
         if (windows[0] == NULL) {
             windows[0] = createTextWindow(BATTLE_LAYER_MENUS, 1, 0xAE, 0x15);
         }
-        windows[0]->setString(windows[0], GAME.partners[GAME.funcs.getPartyMember(FIGHTSTG_battle.state.active[0])].info.name, -1);
+        windows[0]->setString(windows[0], FILE_CACHE.load(TEXT_FILE(TEXT_DIGIMON_NAMES)), GET_DIGIMON(playerId)->nameId);
     }
-    if (FIGHTSTG_battle.state.active[1] != task->shown[1]) {
-        enemy = FIGHTSTG_battleTableFunc(BATTLE_SETUP.enemies[FIGHTSTG_battle.state.active[1]].fighter);
+    enemyId = BATTLE_SETUP.enemies[FIGHTSTG_battle.state.active[1]].fighter;
+    if (enemyId != task->shown[1]) {
+        enemy = FIGHTSTG_battleTableFunc(enemyId);
         if (windows[1] == NULL) {
             windows[1] = createTextWindow(BATTLE_LAYER_MENUS, 1, 0x11, 0x15);
         }
@@ -81,9 +86,8 @@ void FIGHTSTG_showFighterNames(HpDisplay *task, TextWindow **windows) {
             windows[1]->setString(windows[1], FILE_CACHE.load(TEXT_FILE(TEXT_DIGIMON_NAMES)), enemy->nameId);
         }
     }
-    for (i = 0; i < 2; i++) {
-        task->shown[i] = FIGHTSTG_battle.state.active[i];
-    }
+    task->shown[0] = playerId;
+    task->shown[1] = enemyId;
 }
 
 /* FIGHTSTG_drawHud's HP bars, one row per side; the European version swaps
@@ -152,6 +156,21 @@ void FIGHTSTG_drawHud(HpDisplay *task, TextWindow **windows) {
     }
     windows[3]->setNumber(windows[3], 0, fighter->maxHp);
     windows[3]->setRightAlign(windows[3], 1);
+    fighter = &FIGHTSTG_battle.state.fighters[1][FIGHTSTG_battle.state.active[1]];
+    if (windows[5] == NULL) {
+        windows[5] = createTextWindow(BATTLE_LAYER_MENUS, 3, 0x39, 0x1A);
+    }
+    windows[5]->setNumber(windows[5], 0, task->hp[1].value);
+    windows[5]->setRightAlign(windows[5], 1);
+    if (windows[6] == NULL) {
+        windows[6] = createTextWindow(BATTLE_LAYER_MENUS, 3, 0x3A, 0x1A);
+        windows[6]->setString(windows[6], FILE_CACHE.load(TEXT_FILE(TEXT_BATTLE_MENU)), 0x10);
+    }
+    if (windows[7] == NULL) {
+        windows[7] = createTextWindow(BATTLE_LAYER_MENUS, 3, 0x60, 0x1A);
+    }
+    windows[7]->setNumber(windows[7], 0, fighter->maxHp);
+    windows[7]->setRightAlign(windows[7], 1);
     for (i = 0; i < 2; i++) {
         fighter = &FIGHTSTG_battle.state.fighters[i][FIGHTSTG_battle.state.active[i]];
         width = (task->hp[i].value << 7) / fighter->maxHp;
@@ -271,5 +290,5 @@ void FIGHTSTG_updateHud(HpDisplay *task, TextWindow **windows) {
 
 /* Creates the battle HUD (FIGHTSTG_updateHud) */
 HpDisplay *FIGHTSTG_createHud(void) {
-    return createTask(FIGHTSTG_updateHud, sizeof(HpDisplay), 5 * sizeof(TextWindow *));
+    return createTask(FIGHTSTG_updateHud, sizeof(HpDisplay), 8 * sizeof(TextWindow *));
 }

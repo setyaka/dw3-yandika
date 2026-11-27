@@ -21,7 +21,7 @@ typedef struct HpTween {
 /* FIGHTSTG_createHud's task: the names and the hp of the fighters out */
 typedef struct HpDisplay {
     TASK_HEADER(HpDisplay);
-    /* 0x50 */ s32 shown[2]; /* the fighters the names are of */
+    /* 0x50 */ s32 shown[2]; /* Digimon ids whose names are shown */
     /* 0x58 */ HpTween hp[2]; /* each side's */
     /* 0x80 */ s32 timer;
     /* 0x84 */ s32 interval; /* how often the hp is checked */
@@ -140,6 +140,9 @@ typedef struct SwitchInMenuWindows {
 #define BATTLE_COMMAND_ITEM 4
 #define BATTLE_COMMAND_RUN 5
 #define BATTLE_COMMAND_COUNT 6
+
+/* The last command picked by each of the player's three battle slots */
+extern s32 FIGHTSTG_lastCommand[3];
 
 /* The battle's command menu (FIGHTSTG_createCommandMenu) */
 typedef struct CommandMenu {

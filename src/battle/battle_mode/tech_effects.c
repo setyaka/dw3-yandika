@@ -192,10 +192,15 @@ void FIGHTSTG_markCritical(void) {
  * for CSE to share with the call's address. */
 void FIGHTSTG_trySteal(void) {
     BattleFuncs *const funcs = &FIGHTSTG_battleFuncs;
-    BattleFighter *enemies = FIGHTSTG_battle.state.fighters[1];
+    BattleAction *action = &FIGHTSTG_action;
+    BattleFighter *enemy = &FIGHTSTG_battle.state.fighters[1][FIGHTSTG_battle.state.active[1]];
     TechData *entry;
+    s32 damage = action->damage;
 
-    if (enemies[FIGHTSTG_battle.state.active[1]].item > 0) {
+    if (FIGHTSTG_battle.state.kind != BATTLE_KIND_NORMAL) {
+        damage = WFIGHTMN_limitDamage(action->side, damage, 0);
+    }
+    if (enemy->item > 0 && enemy->hp > damage) {
         if (funcs->rollSteal(0, FIGHTSTG_action.tech) != 0) {
             entry = &TECHS[FIGHTSTG_action.tech - 1];
             FIGHTSTG_action.effects[entry->effect] = 1;

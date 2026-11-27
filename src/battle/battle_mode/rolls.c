@@ -94,9 +94,21 @@ s32 FIGHTSTG_rollMagicCritical(u8 side, s32 id) {
 #endif
     def = &FIGHTSTG_battleFuncs.stats[1];
     entry = &TECHS[id - 1];
-    value = entry->elementPower * 100 / def->resist[entry->element - ELEMENT_FIRST];
-    if (value > 0x40) {
-        value = 0x40;
+    if (entry->element < ELEMENT_FIRST || entry->element >= ELEMENT_FIRST + ELEMENT_COUNT) {
+        value = 0;
+    } else if (entry->elementPower == 0) {
+        value = 0;
+    } else {
+        s32 resistance = def->resist[entry->element - ELEMENT_FIRST];
+
+        if (resistance <= 0) {
+            value = 0x40;
+        } else {
+            value = entry->elementPower * 100 / resistance;
+            if (value > 0x40) {
+                value = 0x40;
+            }
+        }
     }
     chance = value + 4;
     if (entry->family >= FAMILY_FIRST && entry->family == def->family) {

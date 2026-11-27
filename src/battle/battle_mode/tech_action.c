@@ -612,7 +612,7 @@ static inline void boostFieldElement(TechAction *task, BattleChild *children, Te
 
     children[0].message = FIGHTSTG_createMessage();
     stats = FIGHTSTG_battleFuncs.computeStats(task->side, 1, FIGHTSTG_battle.state.active[task->side == 0x10]);
-    FIGHTSTG_battle.state.boost.element = tech->icon;
+    FIGHTSTG_battle.state.boost.element = tech->element;
     spiritBonus = stats->stats[BATTLE_STAT_SPIRIT] / 10;
     amount = spiritBonus + tech->effectPower;
     if (amount >= 0x80) {

@@ -204,6 +204,103 @@ every binary of every version.
 The PsyQ functions were named from the
 [PsyQ 4.7 signatures](https://github.com/lab313ru/psx_psyq_signatures).
 
+## v1 Branch — Vanilla + Flawe + Bugfix + QoL
+
+This branch (`dw3-yandika/main`) integrates **Flawe's battle modifications** and **decompilation bug fixes** into the matching decompilation, plus quality-of-life improvements. The result is a playable ISO with battle improvements, core fixes, and QoL features.
+
+> **Note:** Fast Start is on a separate branch (`fast-start`).
+
+### Base ISO
+- **Vanilla EU** → `flawes-battle-v1.iso` (SHA1: `2f5c0f0622eeb1dd5fc446af41b0c6be940f7718`) — Flawe's battle mod v1 base
+
+### Build System
+- **GCC 2.8.1-psx** (matching original compiler) via `local.mk` toolchain config
+- **psyq_headers** submodule for PSY-Q SDK headers
+- **Splat** for disassembly/linker script generation
+- **maspsx** assembler for PSX-specific assembly
+
+### Built Outputs
+| Target | File | Status |
+|--------|------|--------|
+| Overlays from source | `build/eu/AAA/PRO/*.PRO` | ✅ Built |
+| **v1 ISO** (vanilla + flawe + bugfix + qol) | `build/eu/disc/dw2003-yandika-v1.bin` | ✅ Created via `build_v1.py` |
+
+### Build Scripts (`tools/`)
+| Script | Purpose |
+|--------|---------|
+| `build_v1.py` | Patches FIGHTSTG (battle message hooks), replaces WFIGHTMN.PRO + STFGTREP.PRO, writes FIGHTSTG2.PRO to LBA 276977 |
+| `patch_disc.py` | ISO 9660 manipulation (EDC/ECC, writes overlays into disc image) |
+| `smoke.py` | DuckStation GDB test (checks GAME.mode reaches first menu) |
+| `fitcheck.py` | Verifies binaries fit in original memory/disc allocations |
+
+### Features & Fixes Implemented (in source & v1 ISO)
+
+#### Bugfix (Core Decomp Bug Fixes)
+| Fix | Description | Status |
+|-----|-------------|--------|
+| **Growth Table OOB** | Expanded stat table to 6×10, resist table to 9 elements — prevents max growth index overflow | ✅ Source & v1 |
+| **Elemental Field Boost** | Boost now uses technique's element, not constant technique icon (was always Thunder) | ✅ Source & v1 |
+| **Magic Critical (no element)** | Fixed invalid resist index access; avoids div-by-zero on zero element | ✅ Source & v1 |
+| **Shock Horn Paralysis** | Restored proc chance (24/128) and power (80) for item `0xD2` | ✅ Source & v1 |
+| **Battle HUD** | Shows enemy current/max HP; player name reflects active digivolution form | ✅ Source & v1 |
+| **Battle Command Memory** | Last command remembered per battle slot (incl. Techniques), resets on new battle | ✅ Source & v1 |
+| **Tech Power Display** | Techniques menu shows `TechData.power` as **Base Power** for physical/magical | ✅ Source & v1 |
+
+#### Flawe (Battle Mod Features Ported to C Source)
+| Feature | Description | Status |
+|---------|-------------|--------|
+| **Battle Message Filtering** | Filters redundant battle messages, speeds up text display | ✅ Source & v1 |
+| **Auto-Close Battle Result** | Faster battle result screen dismissal | ✅ Source & v1 |
+| **Battle Speed-Up** | Flawe's battle speed improvements ported to C | ✅ Source & v1 |
+
+#### Digivolution & DigiLab
+| Feature | Description | Status |
+|---------|-------------|--------|
+| **All Digivolution Routes Unlocked** | Chart no longer hides routes when partner lacks first requirement Digimon | ✅ Source |
+| **Requirement Display** | All requirements shown; select icon for name/description; palette shows if `needed` met | ✅ Source |
+
+#### QoL (Quality of Life — Source, Not Yet in v1 ISO)
+| Feature | Description | Status | Source Location |
+|---------|-------------|--------|-----------------|
+| **Share EXP after Seiryu** | Post-Seiryu, partner EXP split evenly among active party | ✅ Source | `src/battle/report/report.c:372` |
+| **Save Location Label** | Start-menu save shows actual location (not Asuka Inn) | ✅ Source (conditional) | `src/menus/memory_card/screen.c:118-121` |
+| **Location Banner Dedupe** | No repeat banner when returning to same map | ✅ Source | `src/field/field_mode/field.c:488-502` |
+| **Steal Fix (Picking/Snapping Claw)** | Guards against steal roll on KO hit | ✅ Source (partial) | `src/battle/battle_mode/tech_effects.c:203` |
+| **Battle Lock After Tech** | After using a tech, next turn opens tech menu at same cursor position (unless blocked by status: confused, asleep, paralyzed, no digivolve) | ✅ Source | `src/battle/battle_mode/player_turn.c`, `src/battle/battle_mode/tech_menu.c`, `include/battle/battle_mode/menu.h` |
+| **Sleep Vulnerability** | When hitting a sleeping target with a status-effect skill: 50% chance +50% critical bonus; 50% chance random bonus status (Poison/Paralysis/Confusion/Sleep/No Switch/No Digivolve) | ✅ Source | `src/battle/battle_mode/damage.c`, `src/battle/battle_mode/action_events.c` |
+
+### Current Status
+| Check | GCC 2.8.1 (matching) | Modern GCC (`TOOLCHAIN=gcc`) |
+|-------|---------------------|------------------------------|
+| **Build** | ✅ All overlays | ✅ All overlays |
+| **fitcheck** | ❌ 6 overlays too large | ✅ All 316 binaries fit |
+| **Smoke test** | ❌ Overlay size > ISO allocation | ⚠️ Fitcheck passes, DuckStation GDB server won't start |
+| **Manual boot test** | ✅ Boots to language menu | Not tested |
+
+### Known Issues
+1. **GCC 2.8.1 produces larger overlays** than original ISO allocation:
+   - `FIGHTSTG.PRO`: built 0x21f58 vs disc 0x21c50 (+788 bytes)
+   - `FIELDSTG.PRO`: built 0x18f14 vs disc 0x18e98 (+124 bytes)
+   - `STFGTREP.PRO`, `STGDGLAB.PRO`, `STGMCARD.PRO`, `WFIGHTMN.PRO` also exceed
+   - `patch_disc.py --fit` only handles `built < disc`, not `built > disc`
+
+2. **Modern GCC build passes fitcheck** but DuckStation GDB server fails to start (ConnectionRefusedError on port 2345), blocking automated smoke test.
+
+### Quick Test
+```bash
+# Build overlays with GCC 2.8.1 (matching)
+make VERSION=eu generate
+make VERSION=eu -j$(nproc)
+
+# Build v1 ISO (vanilla + flawe + bugfix + qol)
+VERSION=eu python3 tools/build_v1.py
+
+# Modern GCC build (smaller, fits)
+TOOLCHAIN=gcc make VERSION=eu generate
+TOOLCHAIN=gcc make VERSION=eu -j$(nproc)
+VERSION=eu python3 tools/fitcheck.py --all --build build/eu/gcc
+```
+
 ## Links
 
 - [decomp.dev: Digimon World 3](https://decomp.dev/ReGame-Labs/dw3_decomp)

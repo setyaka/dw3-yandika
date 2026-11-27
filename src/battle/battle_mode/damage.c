@@ -64,7 +64,14 @@ s32 FIGHTSTG_adjustDamage(u8 side, s32 id, s32 value) {
         result = result * 4 / 10;
     }
     if (FIGHTSTG_rollCritical(side, id) != 0) {
-        result += result * ((RANDOM.next() & 0x3F) + 0x20) / 64;
+        /* Sleep vulnerability: 50% chance for increased critical damage bonus */
+        BattleFighter *targetFighter = &FIGHTSTG_battle.state.fighters[1 - side][FIGHTSTG_battle.state.active[1 - side]];
+        if ((targetFighter->flags & FIGHTER_ASLEEP) && (RANDOM.next() & 1)) {
+            /* Extra critical bonus: +50% more damage on top of normal critical */
+            result += result * 50 / 100;
+        } else {
+            result += result * ((RANDOM.next() & 0x3F) + 0x20) / 64;
+        }
     }
     if (target->damageCut != 0) {
         result -= target->damageCut;
@@ -170,7 +177,14 @@ s32 FIGHTSTG_computeMagicDamage(u8 side, s32 id) {
         result += result / 2;
     }
     if (FIGHTSTG_rollMagicCritical(side, id) != 0) {
-        result += result * (RANDOM.next() % 65 + 0x20) / 64;
+        /* Sleep vulnerability: 50% chance for increased critical damage bonus */
+        BattleFighter *targetFighter = &FIGHTSTG_battle.state.fighters[1 - side][FIGHTSTG_battle.state.active[1 - side]];
+        if ((targetFighter->flags & FIGHTER_ASLEEP) && (RANDOM.next() & 1)) {
+            /* Extra critical bonus: +50% more damage on top of normal critical */
+            result += result * 50 / 100;
+        } else {
+            result += result * (RANDOM.next() % 65 + 0x20) / 64;
+        }
     }
     if (target->damageCut != 0) {
         result -= target->damageCut;

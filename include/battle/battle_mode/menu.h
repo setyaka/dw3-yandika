@@ -38,6 +38,8 @@ typedef struct PlayerTurn {
     /* 0x60 */ s32 arg; /* the action's: the item, the technique, or the party slot of the partner that digivolves or switches out */
     /* 0x64 */ s32 digimon; /* the Digimon a partner changes into, or the one it switches to */
     /* 0x68 */ s32 pairTech; /* FIGHTSTG_createPairSwitchMenu's technique, which the outgoing and incoming partners do together (action 6) */
+    /* 0x6C */ s32 lastTech; /* last selected technique index (for tech menu lock QoL) */
+    /* 0x70 */ s32 lastTechPage; /* last tech menu page (for tech menu lock QoL) */
 } PlayerTurn;
 
 /* The menu of the Digimon the active partner can digivolve into

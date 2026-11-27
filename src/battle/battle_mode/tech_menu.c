@@ -297,6 +297,7 @@ void FIGHTSTG_updateTechMenu(TechMenu *task, TechMenuChild *children) {
     s32 pressed;
     s32 page;
     s32 mp;
+    PlayerTurn *playerTurn = (PlayerTurn *)findTask(BATTLE_TASK_PLAYER_TURN, -1, -1);
 
     switch (task->state) {
     case TASK_INIT:
@@ -345,6 +346,11 @@ void FIGHTSTG_updateTechMenu(TechMenu *task, TechMenuChild *children) {
                     /* the match depends on the choice written in both branches */
                     if (active->temporary != 0) {
                         *task->result = task->techs[task->page * TECH_MENU_LINES + children[0].cursor->sel] & SKILL_ID;
+                        /* Save last tech for tech menu lock QoL */
+                        if (playerTurn != NULL) {
+                            playerTurn->lastTech = task->page * TECH_MENU_LINES + children[0].cursor->sel;
+                            playerTurn->lastTechPage = task->page;
+                        }
                         task->setState(task, 3);
                         children[0].cursor->locked = 1;
                         break;
@@ -353,6 +359,11 @@ void FIGHTSTG_updateTechMenu(TechMenu *task, TechMenuChild *children) {
                     if (active->mp >= mp) {
                         active->mp -= mp;
                         *task->result = task->techs[task->page * TECH_MENU_LINES + children[0].cursor->sel] & SKILL_ID;
+                        /* Save last tech for tech menu lock QoL */
+                        if (playerTurn != NULL) {
+                            playerTurn->lastTech = task->page * TECH_MENU_LINES + children[0].cursor->sel;
+                            playerTurn->lastTechPage = task->page;
+                        }
                         task->setState(task, 3);
                         children[0].cursor->locked = 1;
                         break;

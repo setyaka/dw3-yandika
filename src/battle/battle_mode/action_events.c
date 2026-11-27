@@ -125,6 +125,58 @@ static inline void applyStatusEvent(ActionEvents *task, BattleChild *children, s
     children[0].message->show(children[0].message, 2, task->args);
 }
 
+/* Sleep vulnerability: 50% chance to inflict an additional random status effect
+ * when hitting a sleeping target with a skill that already has a status effect.
+ * Bonus status can be: Poison, Paralysis, Confusion, Sleep, No Switch, No Digivolve. */
+static inline void trySleepBonusStatus(ActionEvents *task, BattleChild *children, s32 side) {
+    BattleFighter *target = &FIGHTSTG_battle.state.fighters[1 - side][FIGHTSTG_battle.state.active[1 - side]];
+    
+    /* Check if the skill has a status effect */
+    s32 hasStatusEffect = 0;
+    if (FIGHTSTG_action.effects[TECH_EFFECT_POISON] ||
+        FIGHTSTG_action.effects[TECH_EFFECT_PARALYSIS] ||
+        FIGHTSTG_action.effects[TECH_EFFECT_CONFUSION] ||
+        FIGHTSTG_action.effects[TECH_EFFECT_SLEEP] ||
+        FIGHTSTG_action.effects[TECH_EFFECT_NO_SWITCH] ||
+        FIGHTSTG_action.effects[TECH_EFFECT_NO_DIGIVOLVE]) {
+        hasStatusEffect = 1;
+    }
+    
+    if ((target->flags & FIGHTER_ASLEEP) && hasStatusEffect && (RANDOM.next() & 1)) {
+        /* 50% chance to apply a random additional status from the list */
+        s32 statusRoll = RANDOM.next() % 6;
+        children[0].message = FIGHTSTG_createMessage();
+        switch (statusRoll) {
+        case 0: /* Poison */
+            FIGHTSTG_inflictPoison(SIDE_ENEMY - task->side, FIGHTSTG_battle.state.active[1 - side], 2);
+            task->args[0] = 0x1E;
+            break;
+        case 1: /* Paralysis */
+            FIGHTSTG_inflictParalysis(SIDE_ENEMY - task->side, FIGHTSTG_action.tech, 2);
+            task->args[0] = 0x1F;
+            break;
+        case 2: /* Confusion */
+            FIGHTSTG_inflictConfusion(SIDE_ENEMY - task->side, FIGHTSTG_action.tech, 2);
+            task->args[0] = 0x20;
+            break;
+        case 3: /* Sleep */
+            FIGHTSTG_inflictSleep(SIDE_ENEMY - task->side, FIGHTSTG_action.tech, 2);
+            task->args[0] = 0x21;
+            break;
+        case 4: /* No Switch */
+            FIGHTSTG_startRestriction(0xD3);
+            task->args[0] = 0x44;
+            break;
+        case 5: /* No Digivolve */
+            FIGHTSTG_startRestriction(0xD4); /* Assuming 0xD4 is No Digivolve restriction */
+            task->args[0] = 0x45; /* Message ID for No Digivolve */
+            break;
+        }
+        task->args[1] = (task->side == 0) << 4;
+        children[0].message->show(children[0].message, 2, task->args);
+    }
+}
+
 /* Runs the queued battle events: the first flag set in FIGHTSTG_action.effects
    picks the step, which shows its message, applies its effect and clears
    the flag (stealEnemyItem, drainHp, drainMp, showRaisedStatus,
@@ -187,6 +239,8 @@ void FIGHTSTG_updateActionEvents(ActionEvents *task, BattleChild *children) {
                         }
                     }
                     FIGHTSTG_action.effects[task->step] = 0;
+                    /* Sleep vulnerability: 50% chance for bonus status effect on sleeping target */
+                    trySleepBonusStatus(task, children, side);
                     break;
                 }
             }

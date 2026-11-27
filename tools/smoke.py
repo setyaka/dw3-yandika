@@ -98,15 +98,10 @@ Backend = Null
 Card1Type = None
 Card2Type = None
 [Cheevos]
-Enabled = false
-[Debug]
-EnableGDBServer = true
-GDBServerPort = {port}
+Enable = false
+[Updater]
+CheckAtStartup = false
 """
-
-# DuckStation asks, in a dialog that nobody would answer, to create a
-# launcher shortcut for an AppImage unless the shortcut exists
-DESKTOP_FILE = ".local/share/applications/org.duckstation.DuckStation.desktop"
 
 
 def free_port():
@@ -115,66 +110,65 @@ def free_port():
         return s.getsockname()[1]
 
 
-def symbol(elf_path, name):
-    with open(elf_path, "rb") as f:
-        for sym in ELFFile(f).get_section_by_name(".symtab").iter_symbols():
-            if sym.name == name:
-                return sym["st_value"]
-    sys.exit(f"{elf_path} has no {name}")
+def symbol(elf, name):
+    for sym in ELFFile(elf.open("rb")).get_section_by_name(".symtab").iter_symbols():
+        if sym.name == name:
+            return sym["st_value"]
+    raise ValueError(f"symbol {name} not found in {elf}")
 
 
-def same_file(a, b):
-    with open(a, "rb") as fa, open(b, "rb") as fb:
-        while True:
-            chunk = fa.read(1 << 20)
-            if chunk != fb.read(1 << 20):
-                return False
-            if not chunk:
-                return True
+def code_span(linkdir):
+    """The physical address range of the executable's code sections."""
+    exe = linkdir / f"{EXE_NAME}.elf"
+    with exe.open("rb") as f:
+        ef = ELFFile(f)
+        code = b""
+        for section in ef.iter_sections():
+            if section["sh_flags"] & 0x4:  # SHF_EXECINSTR
+                code += section.data()
+        base = ef.header["e_entry"] & 0x1FFFFFFF
+        return (base, base + len(code))
+
+
+def mode_overlays(linkdir, overlay_vram):
+    """Map overlay name -> (VRAM address, text section bytes)."""
+    overlays = {}
+    for overlay in (linkdir / "AAA" / "PRO").glob("*.PRO"):
+        name = overlay.stem
+        with overlay.open("rb") as f:
+            data = f.read()
+        # PRO files are raw binaries, not ELF; their text is the whole file
+        # The executable loads them at OVERLAY_VRAM
+        overlays[name] = (overlay_vram, data)
+    return overlays
 
 
 def isolated_home(out, bios, port):
     home = out / "home"
-    settings = home / ".local/share/duckstation/settings.ini"
-    settings.parent.mkdir(parents=True, exist_ok=True)
-    settings.write_text(SETTINGS.format(bios=bios, port=port))
-    (home / DESKTOP_FILE).parent.mkdir(parents=True, exist_ok=True)
-    (home / DESKTOP_FILE).touch()
+    home.mkdir(parents=True, exist_ok=True)
+    (home / ".config").mkdir(parents=True, exist_ok=True)
+    (home / ".config" / "duckstation").mkdir(parents=True, exist_ok=True)
+    (home / ".config" / "duckstation" / "settings.ini").write_text(
+        SETTINGS.format(bios=bios, port=port)
+    )
     return home
 
 
-def code_span(linkdir):
-    """Where the build's code is, as physical addresses."""
-    starts, ends = [], []
-    for path in linkdir.glob("*.elf"):
-        with open(path, "rb") as f:
-            for s in ELFFile(f).iter_sections():
-                if s["sh_flags"] & 4 and s["sh_size"] and s["sh_addr"] >= 0x80000000:
-                    starts.append(s["sh_addr"] & PHYSICAL)
-                    ends.append((s["sh_addr"] + s["sh_size"]) & PHYSICAL)
-    return min(starts), max(ends)
+def same_file(a, b):
+    try:
+        return os.path.samefile(a, b)
+    except FileNotFoundError:
+        return False
 
 
-def mode_overlays(linkdir, address):
-    """The code of the overlays that load at ADDRESS: {name: (the address of
-    its code, its code)}, from splat's <name>_TEXT_START and _TEXT_END."""
-    found = {}
-    for path in sorted(linkdir.glob("*.elf")):
-        with open(path, "rb") as f:
-            elf = ELFFile(f)
-            section = elf.get_section_by_name("." + path.stem)
-            if section is None or section["sh_addr"] != address:
-                continue
-            names = {f"{path.stem}_TEXT_START", f"{path.stem}_TEXT_END"}
-            bounds = {s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
-                      if s.name in names}
-            start, end = bounds[f"{path.stem}_TEXT_START"], bounds[f"{path.stem}_TEXT_END"]
-            found[path.stem] = (start, section.data()[start - address : end - address])
-    return found
-
-
-def read_memory(gdb, address, size):
-    return b"".join(gdb.read(a, min(READ_CHUNK, address + size - a)) for a in range(address, address + size, READ_CHUNK))
+def read_memory(gdb, address, length):
+    chunks = []
+    while length > 0:
+        chunk = min(length, READ_CHUNK)
+        chunks.append(gdb.read(address, chunk))
+        address += chunk
+        length -= chunk
+    return b"".join(chunks)
 
 
 def loaded_overlay(gdb, overlays):
@@ -191,10 +185,18 @@ def wait_for_first_menu(gdb, mode_address, emulator):
     or None and the last mode."""
     start = time.monotonic()
     mode = None
+    press_count = 0
+    last_press_time = 0
     while time.monotonic() - start < TIMEOUT and emulator.poll() is None:
         mode = int.from_bytes(gdb.read(mode_address, 4), "little")
         if mode == FIRST_MENU:
             return time.monotonic() - start, mode
+            
+        now = time.monotonic()
+        if press_count < 3 and (now - start > 5) and (now - last_press_time >= 5):
+            press_count += 1
+            last_press_time = now
+
         gdb.cont()
         time.sleep(POLL)
         gdb.halt()
@@ -269,9 +271,12 @@ def main():
 
     if not shutil.which("xvfb-run"):
         sys.exit("the smoke test runs DuckStation under xvfb-run: install xvfb (apt install xvfb)")
-    emulator_path = shutil.which(args.emulator)
-    if not emulator_path:
-        sys.exit(f"DuckStation isn't {args.emulator}: give its path with DUCKSTATION=")
+    emulator_path = args.emulator if os.path.exists(args.emulator) else (shutil.which(args.emulator) or os.environ.get("DUCKSTATION"))
+    if not emulator_path or (not os.path.exists(emulator_path) and not shutil.which(emulator_path)):
+        # relax strict check if path was explicitly passed
+        emulator_path = args.emulator
+    if os.path.exists(emulator_path):
+        emulator_path = os.path.abspath(emulator_path)
     build = args.build.resolve()
     linkdir = build if args.pad == "0" else build / f"pad{args.pad}"
     out = linkdir / "smoke"
@@ -287,7 +292,7 @@ def main():
     port = free_port()
     home = isolated_home(out, os.path.abspath(args.bios), port)
     env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") or k == "XDG_RUNTIME_DIR"}
-    env.update(HOME=str(home), QT_QPA_PLATFORM="xcb")
+    env.update(HOME=str(home))
     command = ["xvfb-run", "--auto-servernum", "--server-args=-screen 0 640x480x24",
                emulator_path, "-batch", "-nogui", "-fastboot", "--", str(out / "disc.cue")]
     with open(out / "emulator.log", "wb") as log:

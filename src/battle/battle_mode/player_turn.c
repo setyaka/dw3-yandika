@@ -9,14 +9,34 @@ s32 FIGHTSTG_lastCommand[3] = {
     BATTLE_COMMAND_ATTACK,
 };
 
+/* Checks if the active fighter has a status that blocks tech menu lock */
+static inline s32 hasBlockingStatus(BattleFighter *fighter) {
+    return (fighter->flags & (FIGHTER_CONFUSED | FIGHTER_ASLEEP | FIGHTER_PARALYZED | FIGHTER_NO_DIGIVOLVE)) != 0;
+}
+
 /* Opens the command menu with the HUD, the partner view and the shot camera,
    then goes to the menu of the command picked */
 static inline void runCommandMenu(PlayerTurn *task, PlayerTurnChild *children) {
     s32 active;
+    BattleFighter *fighter;
 
     switch (task->counter) {
     case 0:
     default:
+        /* Tech menu lock QoL: if last command was TECH and we have a saved
+         * technique with no blocking status, skip command menu and go directly
+         * to tech menu with saved cursor position */
+        active = FIGHTSTG_battle.state.active[0];
+        fighter = &FIGHTSTG_battle.state.fighters[0][active];
+        if (active >= 0 && active < 3 &&
+            FIGHTSTG_lastCommand[active] == BATTLE_COMMAND_TECH &&
+            task->lastTech >= 0 &&
+            !hasBlockingStatus(fighter)) {
+            task->command = BATTLE_COMMAND_TECH;
+            task->setStep(task, 3);
+            break;
+        }
+
         if (children[0].task == NULL) {
             children[0].hud = FIGHTSTG_createHud();
         }
